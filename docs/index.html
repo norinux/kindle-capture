@@ -522,9 +522,9 @@
             <p>キャプチャ中のページをリアルタイムで確認。進捗バーで残りページも把握。</p>
         </div>
         <div class="feature">
-            <div class="icon">🔐</div>
-            <h3>権限が持続する署名</h3>
-            <p>コード署名により、アップデート後もプライバシー権限の再設定が不要。</p>
+            <div class="icon">📦</div>
+            <h3>ダウンロードしてすぐ使える</h3>
+            <p>DMG を開いてアプリをドラッグするだけ。Python などの準備は不要。</p>
         </div>
     </div>
 </section>
@@ -532,35 +532,36 @@
 <!-- Install -->
 <section>
     <h2 class="section-title">インストール</h2>
-    <p class="section-subtitle">ソースからビルド</p>
+    <p class="section-subtitle">DMG をダウンロードしてインストール</p>
     <div class="steps">
         <div class="step">
             <div class="step-num"></div>
             <div>
-                <h3>リポジトリをクローン</h3>
-                <code>git clone https://github.com/norinux/kindle-capture.git</code>
+                <h3>DMG をダウンロード</h3>
+                <p><a href="https://github.com/norinux/kindle-capture/releases/latest">最新リリース</a> から <code>KindleCapture-x.y.z-arm64.dmg</code> をダウンロード</p>
             </div>
         </div>
         <div class="step">
             <div class="step-num"></div>
             <div>
-                <h3>依存関係をインストール</h3>
-                <code>python3 -m venv .venv && .venv/bin/pip install PyQt6 Pillow pyobjc-framework-Quartz pyobjc-framework-Cocoa py2app</code>
+                <h3>Applications にドラッグ</h3>
+                <p>DMG を開き、<strong>Kindle Capture.app</strong> を <strong>Applications</strong> フォルダにドラッグ&amp;ドロップ</p>
             </div>
         </div>
         <div class="step">
             <div class="step-num"></div>
             <div>
-                <h3>署名用証明書を作成（初回のみ）</h3>
-                <p>アップデート時の権限再設定を不要にします</p>
-                <code>./build.sh --setup</code>
+                <h3>初回だけ「このまま開く」を許可</h3>
+                <p>アプリを開くと「Apple は、"Kindle Capture" にマルウェアが含まれていないことを検証できませんでした」と表示されるので「完了」を押し、
+                <strong>システム設定 → プライバシーとセキュリティ</strong> の下の方にある <strong>「このまま開く」</strong> を押します。
+                本アプリは Apple の公証を受けていないため、初回のみこの操作が必要です。</p>
             </div>
         </div>
         <div class="step">
             <div class="step-num"></div>
             <div>
-                <h3>ビルド & インストール</h3>
-                <code>./build.sh && cp -R "dist/Kindle Capture.app" /Applications/</code>
+                <h3>権限を許可</h3>
+                <p>初回起動時に下記の権限を許可します。アップデート後は再度許可してください。</p>
             </div>
         </div>
     </div>
@@ -582,12 +583,12 @@
         <div class="req-item">
             <div class="icon">💻</div>
             <div class="label">macOS</div>
-            <div class="value">13 Ventura 以降</div>
+            <div class="value">26 Tahoe 以降</div>
         </div>
         <div class="req-item">
             <div class="icon">🐍</div>
             <div class="label">Python</div>
-            <div class="value">3.12+</div>
+            <div class="value">不要</div>
         </div>
         <div class="req-item">
             <div class="icon">📚</div>
@@ -597,7 +598,7 @@
         <div class="req-item">
             <div class="icon">🖥</div>
             <div class="label">アーキテクチャ</div>
-            <div class="value">Apple Silicon / Intel</div>
+            <div class="value">Apple Silicon（M1 以降）</div>
         </div>
     </div>
 </section>

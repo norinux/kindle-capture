@@ -91,70 +91,81 @@ if [ ! -d "$APP_PATH" ]; then
 fi
 
 # ── コード署名 ──
-# 証明書の存在確認
+# 証明書があればそれで、なければ ad-hoc（"-"）で署名する。
+# Apple Silicon では署名が壊れた .app は配布先で「壊れているため開けません」になるので、
+# ad-hoc でも全バイナリを正しく署名し直す必要がある。
 if security find-identity -v -p codesigning | grep -q "$CERT_NAME"; then
+    SIGN_ID="$CERT_NAME"
     echo ""
     echo "=== コード署名 (${CERT_NAME}) ==="
-
-    # py2app が install_name_tool でバイナリを書き換えた後、__LINKEDIT が壊れて
-    # 署名できないファイルがある。壊れたものは元ファイルから復元してから再署名する。
-    echo "破損バイナリを修復中..."
-    find "$APP_PATH" -type f \( -name "*.so" -o -name "*.dylib" \) | while read -r f; do
-        # 署名除去を試み、失敗したら元ファイルから復元
-        if ! codesign --remove-signature "$f" 2>/dev/null; then
-            BASENAME=$(basename "$f")
-            # .venv から元ファイルを検索
-            ORIG=$(find .venv -name "$BASENAME" -type f 2>/dev/null | head -1)
-            if [ -n "$ORIG" ]; then
-                echo "  復元: $BASENAME"
-                rm -f "$f"
-                cp "$ORIG" "$f"
-                # rpath を修正
-                RPATH="@executable_path/../Frameworks/$BASENAME"
-                install_name_tool -id "$RPATH" "$f" 2>/dev/null || true
-                codesign --remove-signature "$f" 2>/dev/null || true
-            fi
-        fi
-    done
-
-    # Python フレームワーク本体
-    find "$APP_PATH/Contents/Frameworks" -name "Python" -path "*/Versions/*/Python" | while read -r f; do
-        codesign --remove-signature "$f" 2>/dev/null || true
-    done
-
-    # メイン実行ファイル
-    codesign --remove-signature "$APP_PATH/Contents/MacOS/Kindle Capture" 2>/dev/null || true
-
-    # 全サブコンポーネントを署名（深い階層から）
-    echo "サブコンポーネントを署名中..."
-    find "$APP_PATH" -type f \( -name "*.so" -o -name "*.dylib" \) | while read -r f; do
-        if ! codesign --force --sign "$CERT_NAME" "$f" 2>/dev/null; then
-            echo "  ⚠ 署名失敗: $(basename "$f")"
-        fi
-    done
-
-    # Python フレームワーク本体を署名
-    find "$APP_PATH/Contents/Frameworks" -name "Python" -path "*/Versions/*/Python" | while read -r f; do
-        codesign --force --sign "$CERT_NAME" "$f" 2>/dev/null || true
-    done
-
-    # アプリバンドル全体を署名
-    echo "アプリバンドルを署名中..."
-    codesign --force --sign "$CERT_NAME" \
-        --identifier "$BUNDLE_ID" \
-        "$APP_PATH"
-
-    echo ""
-    echo "=== 署名確認 ==="
-    codesign -dvvv "$APP_PATH" 2>&1 | grep -E "Identifier|Signature|TeamIdentifier|Authority"
-    echo ""
-    codesign --verify "$APP_PATH" 2>&1 && echo "署名検証: OK" || echo "署名検証: ⚠ 検証に問題あり"
 else
+    SIGN_ID="-"
     echo ""
-    echo "⚠ 証明書 '${CERT_NAME}' が見つかりません。ad-hoc 署名のままです。"
-    echo "  初回は ./build.sh --setup を実行して証明書を作成してください。"
-    echo "  (ad-hoc 署名ではアップデートのたびに権限の再許可が必要です)"
+    echo "=== コード署名 (ad-hoc) ==="
+    echo "ℹ 証明書 '${CERT_NAME}' が無いため ad-hoc 署名します。"
+    echo "  (ad-hoc 署名ではアップデートのたびに権限の再許可が必要です。"
+    echo "   固定したい場合は ./build.sh --setup で証明書を作成してください)"
 fi
+
+# 拡張属性が残っていると codesign が失敗する
+xattr -cr "$APP_PATH"
+
+# py2app が install_name_tool でバイナリを書き換えた後、__LINKEDIT が壊れて
+# 署名できないファイルがある。壊れたものは元ファイルから復元してから再署名する。
+echo "破損バイナリを修復中..."
+find "$APP_PATH" -type f \( -name "*.so" -o -name "*.dylib" \) | while read -r f; do
+    if ! codesign --remove-signature "$f" 2>/dev/null; then
+        BASENAME=$(basename "$f")
+        ORIG=$(find .venv -name "$BASENAME" -type f 2>/dev/null | head -1)
+        if [ -n "$ORIG" ]; then
+            echo "  復元: $BASENAME"
+            rm -f "$f"
+            cp "$ORIG" "$f"
+            RPATH="@executable_path/../Frameworks/$BASENAME"
+            install_name_tool -id "$RPATH" "$f" 2>/dev/null || true
+            codesign --remove-signature "$f" 2>/dev/null || true
+        fi
+    fi
+done
+
+# 全サブコンポーネントを署名（内側から）
+echo "サブコンポーネントを署名中..."
+SIGN_FAILED=0
+while read -r f; do
+    if ! codesign --force --sign "$SIGN_ID" "$f" 2>/dev/null; then
+        echo "  ⚠ 署名失敗: $(basename "$f")"
+        SIGN_FAILED=1
+    fi
+done < <(find "$APP_PATH" -type f \( -name "*.so" -o -name "*.dylib" \))
+
+# フレームワーク（Python など）
+find "$APP_PATH/Contents/Frameworks" -name "*.framework" -maxdepth 1 -type d | while read -r fw; do
+    codesign --force --sign "$SIGN_ID" "$fw" 2>/dev/null || \
+        find "$fw" -name "Python" -path "*/Versions/*/Python" -exec codesign --force --sign "$SIGN_ID" {} \;
+done
+
+# Contents/MacOS 内の補助実行ファイル（python など）
+find "$APP_PATH/Contents/MacOS" -type f ! -name "$APP_NAME" | while read -r f; do
+    codesign --force --sign "$SIGN_ID" "$f" 2>/dev/null || true
+done
+
+# アプリバンドル全体を署名
+echo "アプリバンドルを署名中..."
+codesign --force --sign "$SIGN_ID" \
+    --identifier "$BUNDLE_ID" \
+    "$APP_PATH"
+
+echo ""
+echo "=== 署名確認 ==="
+codesign -dvvv "$APP_PATH" 2>&1 | grep -E "Identifier|Signature|TeamIdentifier|Authority"
+echo ""
+if codesign --verify --deep --strict "$APP_PATH"; then
+    echo "署名検証: OK"
+else
+    echo "エラー: 署名検証に失敗しました。"
+    exit 1
+fi
+[ "$SIGN_FAILED" = 0 ] || echo "⚠ 一部のバイナリの署名に失敗しています（上記参照）"
 
 echo ""
 echo "=== ビルド完了 ==="
