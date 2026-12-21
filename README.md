@@ -19,7 +19,7 @@ Kindle アプリのウィンドウを自動キャプチャし、全ページの�
 
 ## インストール
 
-1. [Releases](https://github.com/norinux/kindle-capture/releases/latest) から `KindleCapture-x.y.z-arm64.dmg` をダウンロード
+1. **[KindleCapture-arm64.dmg をダウンロード](https://github.com/norinux/kindle-capture/releases/latest/download/KindleCapture-arm64.dmg)**（過去のバージョンは [Releases](https://github.com/norinux/kindle-capture/releases)）
 2. DMG を開き、`Kindle Capture.app` を `Applications` にドラッグ&ドロップ
 3. アプリを開くと「Apple は、"Kindle Capture" にマルウェアが含まれていないことを検証できませんでした」と表示されるので「完了」を押す
 4. **システム設定 → プライバシーとセキュリティ** の下の方にある **「このまま開く」** を押す

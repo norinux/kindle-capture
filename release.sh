@@ -30,6 +30,10 @@ bash create_dmg.sh
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PATH/Contents/Info.plist")
 TAG="v${VERSION}"
 DMG="dist/KindleCapture-${VERSION}-arm64.dmg"
+# サイトの「ダウンロード」ボタンは releases/latest/download/KindleCapture-arm64.dmg を指すので、
+# バージョンなしの名前でも同じ DMG を添付する
+LATEST_DMG="dist/KindleCapture-arm64.dmg"
+cp "$DMG" "$LATEST_DMG"
 
 if gh release view "$TAG" >/dev/null 2>&1; then
     echo "エラー: リリース ${TAG} は既に存在します。setup.py の VERSION を上げてください。"
@@ -61,7 +65,7 @@ EOF
 
 echo ""
 echo "=== GitHub Releases に下書きを作成 (${TAG}) ==="
-gh release create "$TAG" "$DMG" "${DMG}.sha256" \
+gh release create "$TAG" "$DMG" "${DMG}.sha256" "$LATEST_DMG" \
     --target main \
     --title "${TAG}" \
     --notes-file "$NOTES" \
